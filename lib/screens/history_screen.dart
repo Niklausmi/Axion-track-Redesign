@@ -612,7 +612,7 @@ class _BottomConsole extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.electricBlue.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppColors.electricBlue.withValues(alpha: 0.3))),
-                  child: const Text('All Day',
+                  child: Text('All Day',
                     style: TextStyle(fontSize: AppType.caption, fontWeight: FontWeight.w700, color: AppColors.linkOf(context))))),
             ],
           ]),
