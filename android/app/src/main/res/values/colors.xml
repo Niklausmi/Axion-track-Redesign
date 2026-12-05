@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand primary navy (#080F1F) — launch background and adaptive icon background -->
+    <color name="launch_background_color">#080F1F</color>
+    <color name="ic_launcher_background">#080F1F</color>
+    <color name="notification_accent">#356DFF</color>
+</resources>
