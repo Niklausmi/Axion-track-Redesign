@@ -1,0 +1,93 @@
+# Codemagic CI/CD for Axion Track (com.axiontrack.technology)
+#
+# One-time setup in Codemagic (Teams > Code signing identities > Android keystores):
+#   upload your release keystore and name the reference "axiontrack_keystore".
+#   Codemagic then exposes CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD,
+#   CM_KEY_ALIAS and CM_KEY_PASSWORD, which the script below writes into
+#   android/key.properties (the file build.gradle.kts already reads).
+#
+# Optional: add a "notifications" email below, or Google Play publishing
+# (needs a service-account JSON in the GCLOUD_SERVICE_ACCOUNT_CREDENTIALS var).
+
+definitions:
+  flutter_env: &flutter_env
+    flutter: 3.41.9   # pinned: AGP 9 + KGP 2.2.20 workarounds in gradle.properties depend on this
+    java: 17
+
+  get_deps: &get_deps
+    name: Get packages
+    script: flutter pub get
+
+workflows:
+  # Fast check on every push / PR: analyze + tests, no signing needed.
+  quality-check:
+    name: Analyze and test
+    max_build_duration: 20
+    instance_type: linux_x2
+    environment:
+      <<: *flutter_env
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: '*'
+          include: true
+    scripts:
+      - *get_deps
+      - name: Analyze
+        script: flutter analyze
+      - name: Unit tests
+        script: flutter test
+
+  # Signed release build: APK (sideload / OTA) + AAB (Google Play).
+  android-release:
+    name: Android release
+    max_build_duration: 45
+    instance_type: linux_x2
+    environment:
+      <<: *flutter_env
+      android_signing:
+        - axiontrack_keystore
+      vars:
+        PACKAGE_NAME: com.axiontrack.technology
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
+    scripts:
+      - *get_deps
+      - name: Analyze
+        script: flutter analyze
+      - name: Unit tests
+        script: flutter test
+      - name: Write android/key.properties
+        script: |
+          cat > "$CM_BUILD_DIR/android/key.properties" <<PROPS
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=$CM_KEYSTORE_PATH
+          PROPS
+      - name: Build number from Codemagic
+        script: |
+          # versionName comes from pubspec.yaml; versionCode increments per build.
+          echo "Build number: $BUILD_NUMBER"
+      - name: Build release APK
+        script: flutter build apk --release --build-number=$BUILD_NUMBER
+      - name: Build release AAB
+        script: flutter build appbundle --release --build-number=$BUILD_NUMBER
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+      - build/app/outputs/bundle/release/*.aab
+      - build/app/outputs/mapping/release/mapping.txt
+    # publishing:
+    #   email:
+    #     recipients:
+    #       - you@example.com
+    #   google_play:
+    #     credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+    #     track: internal
+    #     submit_as_draft: true
